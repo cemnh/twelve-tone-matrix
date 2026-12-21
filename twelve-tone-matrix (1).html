@@ -1,0 +1,41 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>12음 매트릭스</title>
+<style>body{font-family:sans-serif;max-width:760px;margin:24px auto;padding:0 12px;background:#fafaf7;color:#222}input{width:100%;padding:8px;font-size:16px;box-sizing:border-box}button{padding:6px 12px;margin:6px 6px 6px 0;cursor:pointer}table{border-collapse:collapse;margin-top:12px}td,th{border:1px solid #bbb;width:44px;height:32px;text-align:center;font-size:13px;padding:0}th{background:#eee;cursor:pointer}td.on{background:#ffd866}#wrap{overflow-x:auto}#msg{color:#b00}sub{font-size:70%}</style></head><body>
+<h1>12음 매트릭스 생성기</h1>
+<p>음렬 12개를 띄어쓰기로 입력해요. 음고류를 0–9, A(=10), B(=11)로 써요. C=0.</p>
+<input id="row" value="4 5 7 1 6 3 8 2 B 0 9 A">
+<button id="go">만들기</button><button id="rand">무작위 음렬</button>
+<div id="msg"></div>
+<p>가장자리의 이름(T<sub>0</sub>P, T<sub>3</sub>R 등)을 누르면 들려줘요. 칸의 숫자는 C=0인 음고류예요. T0P는 입력한 음렬, T0I는 같은 첫 음에서 시작하는 전위이고, Tn은 거기서 n반음 올린 것이에요. R과 RI는 각각 TnP와 TnI를 거꾸로 읽은 것이에요.</p>
+<div id="wrap"><table id="t"></table></div>
+<script>
+const D=v=>'0123456789AB'[v];
+const mod=n=>((n%12)+12)%12;
+function parse(s){return s.trim().split(/[\s,]+/).map(x=>{x=x.toUpperCase();if(x=='A'||x=='B')return x=='A'?10:11;return /^\d+$/.test(x)&&+x<12?+x:null})}
+let ac,timers=[],oscs=[];
+function play(cells){
+ ac=ac||new AudioContext();ac.resume();
+ oscs.forEach(o=>{try{o.stop()}catch(e){}});oscs=[];timers.forEach(clearTimeout);timers=[];
+ document.querySelectorAll('td.on').forEach(c=>c.classList.remove('on'));
+ cells.forEach((c,i)=>{const t=ac.currentTime+i*0.35,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=261.626*Math.pow(2,+c.dataset.pc/12);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.25,t+0.02);g.gain.exponentialRampToValueAtTime(0.001,t+0.34);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+0.35);oscs.push(o);
+  timers.push(setTimeout(()=>c.classList.add('on'),i*350),setTimeout(()=>c.classList.remove('on'),(i+1)*350))});
+}
+function build(){
+ const r=parse(document.getElementById('row').value),msg=document.getElementById('msg'),t=document.getElementById('t');
+ msg.textContent='';
+ if(r.length!==12||r.includes(null)||new Set(r).size!==12){msg.textContent='서로 다른 12음을 정확히 입력해 주세요.';t.innerHTML='';return}
+ const m=r.map(a=>r.map(b=>mod(r[0]-a+b)));
+ t.innerHTML='';
+ const cell=(tr,tag,text,fn)=>{const e=document.createElement(tag);e.textContent=text;e.innerHTML=e.innerHTML.replace(/^T(.)/,'T<sub>$1</sub>');if(fn)e.onclick=fn;tr.appendChild(e);return e};
+ const grid=[];
+ const col=j=>grid.map(x=>x[j]);
+ const top=t.insertRow();cell(top,'th','');
+ for(let j=0;j<12;j++)cell(top,'th','T'+D(mod(m[0][j]-r[0]))+'I',()=>play(col(j)));
+ cell(top,'th','');
+ for(let i=0;i<12;i++){const tr=t.insertRow();cell(tr,'th','T'+D(mod(m[i][0]-r[0]))+'P',()=>play(grid[i]));grid.push(m[i].map(v=>{const c=cell(tr,'td','');c.textContent=D(v);c.dataset.pc=v;return c}));cell(tr,'th','T'+D(mod(m[i][0]-r[0]))+'R',()=>play([...grid[i]].reverse()))}
+ const bot=t.insertRow();cell(bot,'th','');
+ for(let j=0;j<12;j++)cell(bot,'th','T'+D(mod(m[0][j]-r[0]))+'RI',()=>play(col(j).reverse()));
+}
+document.getElementById('go').onclick=build;
+document.getElementById('rand').onclick=()=>{const a=[...Array(12).keys()];for(let i=11;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}document.getElementById('row').value=a.map(D).join(' ');build()};
+build();
+</script></body></html>
